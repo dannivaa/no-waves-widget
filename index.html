@@ -62,19 +62,20 @@ var q = new URLSearchParams(location.search);
 var IG = 'https://ig.me/m/no.waves.ua';
 var money = function (x) { return String(x).replace(/\B(?=(\d{3})+$)/g, ' '); };
 // Black Friday: 11.11 evening – 30.11 23:59 Kyiv (UTC+2). p.b = {size: [master, sale]} replaces the November promo in that window.
-var BF = Date.now() >= Date.UTC(2026, 10, 11, 19) && Date.now() < Date.UTC(2026, 10, 30, 22);   // started early: 11.11 21:00 Kyiv (Danik)
-// From 1.12 00:00 Kyiv no promo prices at all (Danik, 2026-11-09). Move or remove this date when a new sale is added.
-var SALE_OVER = Date.now() >= Date.UTC(2026, 10, 30, 22);
+var BF = false;   // Black Friday 2026 is over (was 11.11 21:00 – 30.11 23:59 Kyiv)
+// December sale (2026-12-07): no end date, promo prices come only from the page lines in products.js. Set a date here if a sale must stop by itself.
+var SALE_OVER = false;
 var key = function (o, size) { return o && (o[size] ? size : o['1 шт'] ? '1 шт' : size ? null : Object.keys(o)[0]); };
 var isBF = function (size) { var k = key(p.p, size); return !!(BF && p.b && k && p.b[k]); };
-var priceOf = function (size) {
+// p.kc = colour articles the promo is limited to (e.g. Mistral: only grey); other colours pay the regular price
+var priceOf = function (size, colour) {
   var k = key(p.p, size); if (!k) return null;
-  var x = p.p[k]; if (SALE_OVER) return [x[0], x[1], null, null];
+  var x = p.p[k]; if (SALE_OVER || (p.kc && !(colour && p.kc.indexOf(colour[1]) >= 0))) return [x[0], x[1], null, null];
   return isBF(size) ? [x[0], x[1], p.b[k][0], p.b[k][1]] : x;
 };
 // [label, regular total, total to pay, percent or 0] for master and sale prices
-var sums = function (size, qty) {
-  var pr = priceOf(size), out = [];
+var sums = function (size, qty, colour) {
+  var pr = priceOf(size, colour), out = [];
   if (pr) [['Для майстра', pr[0], pr[2]], ['Для продажу', pr[1], pr[3]]].forEach(function (x) {
     if (!x[1]) return;
     var sale = x[2] && x[2] < x[1];
@@ -86,7 +87,7 @@ var sums = function (size, qty) {
 var orderText = function (size, qty, colour) {
   return 'Хочу замовити: ' + p.n + '\nАртикул: ' + (colour ? colour[1] : p.a) + '\n' + (colour ? 'Колір: ' + colour[0].toLowerCase() + '\n' : '') +
     (size ? (p.l || 'Обʼєм') + ': ' + size + '\n' : '') + 'Кількість: ' + qty +
-    sums(size, qty).slice(0, 1).map(function (x) { return '\nСума ' + x[0].toLowerCase() + ': ' + money(x[2]) + ' грн' + (x[3] ? ' (' + (isBF(size) ? 'Чорна пʼятниця' : 'акція') + ' −' + x[3] + '%)' : ''); }).join('');
+    sums(size, qty, colour).slice(0, 1).map(function (x) { return '\nСума ' + x[0].toLowerCase() + ': ' + money(x[2]) + ' грн' + (x[3] ? ' (' + (isBF(size) ? 'Чорна пʼятниця' : 'акція') + ' −' + x[3] + '%)' : ''); }).join('');
 };
 // Instagram has no prefilled text. The embed cannot reach the clipboard, so this step runs in its own tab.
 function igPage() {
@@ -146,7 +147,7 @@ if (!p) {
       [].forEach.call(document.querySelectorAll('.sw button'), function (b) { b.setAttribute('aria-checked', +b.dataset.i === col); });
     }
     text = orderText(size, qty, ks[col]);
-    document.getElementById('sum').innerHTML = (isBF(size) ? '<div class="bf">Чорна пʼятниця · до 30 листопада</div>' : '') + sums(size, qty).map(line).join('');
+    document.getElementById('sum').innerHTML = (isBF(size) ? '<div class="bf">Чорна пʼятниця · до 30 листопада</div>' : '') + sums(size, qty, ks[col]).map(line).join('');
     document.getElementById('go').href = 'https://t.me/no_waves_ua?text=' + encodeURIComponent(text);
     document.getElementById('ig').href = '?p=' + q.get('p') + '&ig=1&s=' + encodeURIComponent(size || '') + '&q=' + qty + (ks.length ? '&k=' + col : '');
   };
